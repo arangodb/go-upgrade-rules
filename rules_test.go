@@ -68,12 +68,12 @@ func TestCheckUpgradeRules(t *testing.T) {
 		{"3.12.7-rc1", "4.0.0", false, true},
 		{"3.12.8", "4.0.0", false, false},
 		{"3.12.8", "4.0.0", false, true},
-		{"3.12.rc7", "4.0.0", false, false},
-		{"3.12.rc7", "4.0.0", false, true},
 		{"3.12.9", "4.0.0", false, false},
 		{"3.12.9", "4.0.0", false, true},
 		{"3.12.9-rc1", "4.0.0", false, false}, // suffix stripped → basis 9 < 10
 		{"3.12.9-rc1", "4.0.0", false, true},
+		{"3.12.9-1", "4.0.0", false, false}, // hyphen hotfix; basis 9 < 10
+		{"3.12.9-1", "4.0.0", false, true},
 		{"3.12.9.1", "4.0.0", false, false},
 		{"3.12.9.1", "4.0.0", false, true},
 		{"3.12.9.11", "4.0.0", false, false},
@@ -85,13 +85,19 @@ func TestCheckUpgradeRules(t *testing.T) {
 		{"3.12.11", "4.0.0", true, false},
 		{"3.12.11", "4.0.0", true, true},
 
-		// Allowed: hotfixes on 3.12.10+ (third component is patch basis; e.g. 3.12.10.1)
+		// Allowed: hotfixes on 3.12.10+ (third component is patch basis; e.g. 3.12.10.1 or 3.12.10-1)
 		{"3.12.10.1", "4.0.0", true, false},
 		{"3.12.10.1", "4.0.0", true, true},
+		{"3.12.10-1", "4.0.0", true, false},
+		{"3.12.10-1", "4.0.0", true, true},
 		{"3.12.10.9", "4.0.0", true, false},
 		{"3.12.10.9", "4.0.0", true, true},
 		{"3.12.11.8", "4.0.0", true, false},
 		{"3.12.11.8", "4.0.0", true, true},
+
+		// Rejected: non-numeric patch component (e.g. "3.12.rc7"), not because the basis is below 10
+		{"3.12.rc7", "4.0.0", false, false},
+		{"3.12.rc7", "4.0.0", false, true},
 
 		// Rejected: other major-upgrade rules (unlisted minor; target not X.0)
 		{"3.11.0", "4.0.0", false, false},
@@ -202,6 +208,29 @@ func TestCheckUpgradeRules(t *testing.T) {
 				t.Errorf("(E->C) %s -> %s should be invalid, got valid", test.From, test.To)
 			}
 		}
+	}
+}
+
+func TestMinPatchErrorMessage(t *testing.T) {
+	const want = "Upgrade to 4.0 requires at least 3.12.10"
+	checks := []struct {
+		name  string
+		check func(driver.Version, driver.Version) error
+	}{
+		{name: "strict", check: CheckUpgradeRules},
+		{name: "soft", check: CheckSoftUpgradeRules},
+	}
+	for _, test := range checks {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.check("3.12.9", "4.0.0")
+			t.Logf("err: %v", err)
+			if err == nil {
+				t.Fatal("expected minimum patch error, got nil")
+			}
+			if err.Error() != want {
+				t.Fatalf("got %q, want %q", err.Error(), want)
+			}
+		})
 	}
 }
 

@@ -62,6 +62,7 @@ var minPatchForMajorUpgrade = map[string]int{
 //
 //	"3.12.9"        → 9   (patch)
 //	"3.12.9.1"      → 9   (hotfix; fourth component ignored for min-patch check)
+//	"3.12.10-1"     → 10  (hyphen hotfix; same patch basis as 3.12.10.1)
 //	"3.12.9-rc1"    → 9   (suffix stripped; for generality; 3.12 patch/hotfix are GA-only in practice)
 //
 // Unsupported: patch component does not start with a digit, e.g. "3.12.rc1".
